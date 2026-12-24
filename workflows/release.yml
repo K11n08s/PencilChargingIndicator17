@@ -1,0 +1,95 @@
+name: Build and Release
+
+# Manual only: nothing runs on push or pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.4.1 (blank = version in control)"
+        required: false
+        type: string
+      notes:
+        description: "Release notes (blank = generated from commits)"
+        required: false
+        type: string
+      prerelease:
+        description: "Mark as pre-release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TOOLCHAIN_URL: https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz
+  TOOLCHAIN_SHA256: a72a7a577e2fbe2838b6b5e9c72034fa7d114af96f0e1d4b016f18730ce4056e
+  SDKS_COMMIT: 4e758fde09452752d94494591eba65624e4aa56e
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION#v}"
+          [ -n "$VERSION" ] || VERSION=$(sed -n 's/^Version: //p' control)
+          if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)+([~+-][A-Za-z0-9.]+)?$ ]]; then
+            echo "::error::Invalid version: $VERSION"; exit 1
+          fi
+          # Git tags cannot contain "~" (1.5.0~beta1 becomes v1.5.0-beta1).
+          TAG="v${VERSION//\~/-}"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+            echo "::error::$TAG already exists. Run the workflow again with a new version."; exit 1
+          fi
+          sed -i "s/^Version: .*/Version: $VERSION/" control
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Install toolchain and SDK
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o toolchain.tar.xz "$TOOLCHAIN_URL"
+          echo "$TOOLCHAIN_SHA256  toolchain.tar.xz" | sha256sum -c -
+          mkdir toolchain && tar xf toolchain.tar.xz -C toolchain
+          git init -q sdks && cd sdks
+          git remote add origin https://github.com/theos/sdks
+          git sparse-checkout set iPhoneOS16.5.sdk
+          git fetch -q --depth 1 --filter=blob:none origin "$SDKS_COMMIT"
+          git checkout -q FETCH_HEAD
+          echo "TC=$RUNNER_TEMP/toolchain/linux/iphone/bin" >> "$GITHUB_ENV"
+          echo "SDK=$RUNNER_TEMP/sdks/iPhoneOS16.5.sdk" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          bash scripts/build-linux.sh
+          (cd packages && sha256sum *.deb | tee SHA256SUMS.txt)
+
+      - name: Commit version change
+        run: |
+          if ! git diff --quiet -- control; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Release $VERSION" -- control
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+
+      - name: Publish release
+        env:
+          NOTES: ${{ inputs.notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          ARGS=(--title "$TAG" --target "$(git rev-parse HEAD)")
+          if [ -n "$NOTES" ]; then ARGS+=(--notes "$NOTES"); else ARGS+=(--generate-notes); fi
+          if [ "$PRERELEASE" = "true" ]; then ARGS+=(--prerelease); fi
+          gh release create "$TAG" packages/*.deb packages/SHA256SUMS.txt "${ARGS[@]}"
