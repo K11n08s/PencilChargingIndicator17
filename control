@@ -1,0 +1,11 @@
+Package: io.github.pencilchargingindicator17
+Name: PencilChargingIndicator17
+Version: 1.4.0
+Architecture: iphoneos-arm64
+Description: Apple Pencil style charging indicator for iOS 15 - 17 (rootless).
+Maintainer: PencilChargingIndicator17 contributors
+Author: PencilChargingIndicator17 contributors
+Section: Tweaks
+Depends: firmware (>= 15.0), mobilesubstrate, preferenceloader
+Conflicts: com.shiftcmdk.pencilchargingindicator
+Replaces: com.shiftcmdk.pencilchargingindicator
