@@ -4,8 +4,6 @@ An Apple Pencil style charging indicator for jailbroken iPhones on iOS 15 – 17
 
 Plug in your iPhone and a pill slides in below the Dynamic Island or notch. It shows your device name first, then the battery and percentage.
 
-This is an independent rewrite inspired by [shiftcmdk](https://github.com/shiftcmdk)'s 2019 tweak PencilChargingIndicator. It is not affiliated with or endorsed by the original author, and it contains none of the original code or artwork.
-
 ## Features
 
 - Optionally hides the built-in iOS charging animation
@@ -25,7 +23,7 @@ This is an independent rewrite inspired by [shiftcmdk](https://github.com/shiftc
 | Architectures | arm64, arm64e |
 | Tested on | iPhone 14 Pro Max, iOS 17.2.1 |
 
-The indicator was confirmed on that device with an earlier build. *Hide iOS Charging Animation* and the redrawn battery are new in 1.4.0 and still need confirmation. Other devices and versions are untested. RootHide needs a converted package.
+Other devices and versions are untested. RootHide needs a converted package.
 
 ## Installation
 
@@ -34,7 +32,7 @@ The indicator was confirmed on that device with an earlier build. *Hide iOS Char
 3. Respring.
 4. Open **Settings → Pencil Charging Indicator**.
 
-Remove the original PencilChargingIndicator (`com.shiftcmdk.pencilchargingindicator`) first if it is installed. The two packages conflict.
+Remove any other version of the tweak first.
 
 ## Building
 
@@ -81,7 +79,9 @@ Battery changes come from IOKit power source notifications. Private SpringBoard 
 
 ## Credits
 
-- [shiftcmdk](https://github.com/shiftcmdk) for the original idea and animation design
+Made by [K11n08s](https://github.com/K11n08s).
+
+<sub>The idea comes from the older tweak PencilChargingIndicator.</sub>
 
 ## License
 
